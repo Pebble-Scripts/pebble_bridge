@@ -65,12 +65,36 @@ function target.removeGlobalPed(names)
     qb:RemoveGlobalPed(toLabels(names))
 end
 
+function target.addGlobalPlayer(options)
+    qb:AddGlobalPlayer(convert(options))
+end
+
+function target.removeGlobalPlayer(names)
+    qb:RemoveGlobalPlayer(toLabels(names))
+end
+
+function target.addGlobalVehicle(options)
+    qb:AddGlobalVehicle(convert(options))
+end
+
+function target.removeGlobalVehicle(names)
+    qb:RemoveGlobalVehicle(toLabels(names))
+end
+
 function target.addBox(id, box, options)
     qb:AddBoxZone(id, vec3(box.coords.x, box.coords.y, box.coords.z), box.length, box.width, {
         name = id,
         heading = box.heading,
         minZ = box.minZ,
         maxZ = box.maxZ,
+        debugPoly = PebbleBridge.settings.debug,
+    }, convert(options))
+end
+
+function target.addSphere(id, sphere, options)
+    qb:AddCircleZone(id, sphere.coords, sphere.radius, {
+        name = id,
+        useZ = true,
         debugPoly = PebbleBridge.settings.debug,
     }, convert(options))
 end

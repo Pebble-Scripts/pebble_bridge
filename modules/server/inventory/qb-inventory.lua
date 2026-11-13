@@ -115,6 +115,35 @@ local function onInventoryClosed(inventoryId)
     end
 end
 
+
+---@param src number
+---@return SlotItem[]
+local function getPlayerItems(src)
+    local player = QBCore.Functions.GetPlayer(src)
+    local items = {}
+    local size = 0
+    if not player then return items end
+
+    for _, item in pairs(player.PlayerData.items or {}) do
+        size += 1
+        items[size] = { name = item.name, count = item.amount, slot = item.slot, metadata = item.info or {} }
+    end
+    return items
+end
+
+function inventory.canCarry(src, name, count)
+    return qb:CanAddItem(src, name, count) == true
+end
+
+inventory.getPlayerItems = getPlayerItems
+
+function inventory.setItemMetadata(src, slot, metadata)
+    local item = PebbleBridge.Inventory.getItemBySlot(src, slot)
+    if not item then return false end
+
+    return qb:SetItemData(src, item.name, "info", metadata, slot) == true
+end
+
 AddEventHandler("qb-inventory:server:closeInventory", onInventoryClosed)
 stashes.purgeLeftovers({ table = "inventories", column = "identifier" })
 

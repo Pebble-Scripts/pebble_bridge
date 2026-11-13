@@ -1,6 +1,6 @@
 # pebble_bridge
 
-One framework, inventory and target bridge shared by every Pebble Scripts resource. Configure it once per server; each Pebble resource picks it up.
+One bridge to frameworks, inventories, targets and common services (dispatch, vehicle keys, fuel, medical, phone, appearance), shared by every Pebble Scripts resource. Configure it once per server; each Pebble resource picks it up.
 
 pebble_bridge is open source code, not escrowed, so you can adjust an inventory's image path or export name yourself.
 
@@ -21,12 +21,18 @@ ensure pebble_looting
 
 ## Configuration
 
-Everything defaults to `auto`, which detects the started resource. Set convars in `server.cfg` to override. Use `setr` so clients see the same values:
+Everything defaults to `auto`, which picks the first started resource from the lists below. Set convars in `server.cfg` to override. Use `setr` so clients see the same values:
 
 ```cfg
-setr pebble_bridge:framework "auto"   # qbx_core, qb-core, es_extended, standalone
-setr pebble_bridge:inventory "auto"   # see the table below
-setr pebble_bridge:target "auto"      # ox_target, qb-target, textui
+setr pebble_bridge:framework "auto"
+setr pebble_bridge:inventory "auto"
+setr pebble_bridge:target "auto"
+setr pebble_bridge:dispatch "auto"
+setr pebble_bridge:vehicleKeys "auto"
+setr pebble_bridge:fuel "auto"
+setr pebble_bridge:medical "auto"
+setr pebble_bridge:phone "auto"
+setr pebble_bridge:appearance "auto"
 setr pebble_bridge:lootWindow "false" # true: show loot in the resource's own window with any inventory
 setr pebble_bridge:debug "false"      # true: draw qb-target zones
 ```
@@ -35,17 +41,25 @@ setr pebble_bridge:debug "false"      # true: draw qb-target zones
 
 ## Supported resources
 
+Listed in detection order. The last entry in italics is used when none of the others is started.
+
 | Kind | Resources |
 |---|---|
-| Framework | qbx_core, qb-core, es_extended, standalone (license identifier, ace groups) |
-| Inventory | ox_inventory, codem-inventoryv2, tgiann-inventory, qs-inventory, qb-inventory (2.x), ps-inventory, codem-inventory (v1) |
-| Target | ox_target, qb-target, textui (ox_lib "[E]" prompt fallback) |
+| Framework | qbx_core, qb-core, es_extended, *standalone* (license identifier, ace groups, no money or jobs) |
+| Inventory | codem-inventoryv2, ox_inventory, tgiann-inventory, qs-inventory, qb-inventory (2.x), ps-inventory, codem-inventory (v1). Required. |
+| Target | ox_target, qb-target, sleepless_interact, *textui* (ox_lib "[E]" prompt) |
+| Dispatch | ps-dispatch, cd_dispatch, qs-dispatch, rcore_dispatch, core_dispatch, lb-tablet, tk_dispatch, origen_police, codem-dispatch, aty_dispatch, *none* (notification and blip for on-duty players) |
+| Vehicle keys | qbx_vehiclekeys, qb-vehiclekeys, Renewed-Vehiclekeys, wasabi_carlock, MrNewbVehicleKeys, vehicles_keys, cd_garage, *none* |
+| Fuel | ox_fuel, LegacyFuel, cdn-fuel, Renewed-Fuel, lc_fuel, rcore_fuel, *native* (GTA fuel level) |
+| Medical | wasabi_ambulance (v1 and v2), osp_ambulance, p-ambulancejob, tk_ambulancejob, qbx_medical, qb-ambulancejob, esx_ambulancejob, *none* (state bags, framework metadata, native revive) |
+| Phone | lb-phone, qs-smartphone-pro, gksphone, yseries, 17mov_Phone, *none* (framework notification) |
+| Appearance | illenium-appearance, fivem-appearance, qb-clothing (set only), skinchanger / esx_skin, *none* |
 
 ps-inventory and codem-inventory v1 have no server API to fill a stash, so their stashes always open in the resource's own loot window.
 
-Auto-detection order: frameworks `qbx_core`, `qb-core`, `es_extended`, then `standalone`. Inventories `codem-inventoryv2` (it also answers to ox_inventory exports), `ox_inventory`, `tgiann-inventory`, `qs-inventory`, `qb-inventory`, `ps-inventory`, `codem-inventory`. Targets `ox_target`, `qb-target`, then `textui`.
-
 qb-inventory and qs-inventory stashes are named `<resource>_stash_<time>_<n>` and deleted from the database when the resource restarts.
+
+Notifications, progress bars, TextUI, context menus, input dialogs and logging are not bridged: every Pebble resource already uses ox_lib for them (`lib.notify`, `lib.progressBar`, `lib.logger`, ...).
 
 ## Using it in a resource
 
@@ -65,7 +79,7 @@ shared_scripts {
 
 ```lua
 -- server
-PebbleBridge.require("1.0.0")
+PebbleBridge.require("1.1.0")
 
 local bridge = PebbleBridge
 
@@ -78,7 +92,7 @@ end
 
 ```lua
 -- client
-PebbleBridge.require("1.0.0")
+PebbleBridge.require("1.1.0")
 
 local function onSelect(entity)
     print("selected", entity)
@@ -91,18 +105,28 @@ PebbleBridge.Target.addModels({ `prop_box_wood02a` }, {
 
 Fields load on first access, so a resource that never touches `Target` never starts the TextUI loop, and one that only needs `Framework` doesn't need an inventory.
 
-| Field | Side | Type |
+| Field | Side | Functions |
 |---|---|---|
-| `PebbleBridge.version` | both | `"1.0.0"` |
+| `PebbleBridge.version` | both | `"1.1.0"` |
 | `PebbleBridge.require(minVersion)` | both | Errors unless the major version matches and the version is at least `minVersion`. |
-| `PebbleBridge.Framework` | server | `FrameworkBridge`: `getIdentifier`, `getName`, `hasGroup`, `notify` |
-| `PebbleBridge.Framework` | client | `ClientFrameworkBridge`: `onPlayerLoaded`, `onPlayerUnloaded`, `isPlayerLoaded`, `canInteract` |
-| `PebbleBridge.Inventory` | server | `InventoryBridge`: items, counts, add/remove, temporary stashes and their empty watchers |
-| `PebbleBridge.Target` | client | `TargetBridge`: local entities, models, global peds, box zones |
-| `PebbleBridge.frameworkName`, `inventoryName`, `targetName` | | Resolved resource names. |
+| `Framework` | server | `getIdentifier`, `getSourceByIdentifier`, `getName`, `hasGroup`, `notify`, `getMoney` / `addMoney` / `removeMoney` (`cash`, `bank`), `getJob`, `getGang`, `hasJob`, `hasJobOnDuty`, `hasGang`, `getPlayersWithJob`, `getPlayersOnDuty`, `getMetadata` / `setMetadata`, `registerUsableItem`, `onPlayerLoaded` / `onPlayerUnloaded` |
+| `Framework` | client | `onPlayerLoaded`, `onPlayerUnloaded`, `onJobChanged`, `isPlayerLoaded`, `canInteract`, `getIdentifier`, `getJob`, `getGang`, `hasJob`, `hasJobOnDuty` |
+| `Inventory` | server | `getItem`, `getAllItems`, `count`, `hasItem`, `canCarry`, `addItem`, `removeItem`, `getPlayerItems`, `getItemBySlot`, `setItemMetadata`, temporary stashes (`createTempStash`, `openStash`, `closeStash`, `getStashItems`, `deleteStash`, `onStashEmptied`, `removeStashWatcher`) |
+| `Target` | client | `addLocalEntity`, `addModels`, `addGlobalPed`, `addGlobalPlayer`, `addGlobalVehicle`, `addBox`, `addSphere`, and a `remove…` for each |
+| `Dispatch` | server | `sendAlert({ jobs, coords, title, message?, code?, blip?, duration?, priority? })` |
+| `VehicleKeys` | server | `give(src, vehicle, plate?)`, `remove(src, vehicle, plate?)` |
+| `Fuel` | client | `get(vehicle)`, `set(vehicle, amount)` |
+| `Fuel` | server | `set(vehicle, amount)` (the vehicle's owner applies it when the fuel resource is client-only) |
+| `Medical` | both | `isDead(src)` (dead or last stand; on the client any player's server id, default yourself) |
+| `Medical` | server | `revive(src)` |
+| `Phone` | server | `sendMessage(src, { from, message })`, `sendNotification(src, { title, message })` |
+| `Appearance` | client | `get(ped)`, `set(ped, appearance)` with the provider's own appearance format |
+| `frameworkName`, `inventoryName`, `targetName`, `dispatchName`, `vehicleKeysName`, `fuelName`, `medicalName`, `phoneName`, `appearanceName` | both | Resolved resource names. |
 | `PebbleBridge.settings` | both | Resolved convars and config. |
 
-The LuaLS classes are declared at the top of [init.lua](init.lua).
+Without a framework, money, jobs, gangs and metadata return empty values and log a warning once. `registerUsableItem` on standalone needs ox_inventory (it uses the `usingItem` hook). `getGang` is always `nil` on ESX.
+
+Every interface is declared as a LuaLS class in [types.lua](types.lua). Add it to your `Lua.workspace.library` for completion.
 
 ## Loot window contract
 
@@ -129,8 +153,18 @@ pebble_bridge follows semantic versioning, read from `version` in `fxmanifest.lu
 
 Resources call `PebbleBridge.require("<major>.<minor>.<patch>")` with the oldest version they work with, so an outdated or too-new bridge fails at startup with a clear message instead of later at runtime.
 
+## Adding a provider
+
+Each kind has a folder under `modules/server/` and/or `modules/client/`, named after the setting in lower case (`modules/server/vehiclekeys/`). A provider is a file named after its resource in lower case that returns a table implementing the interface in `types.lua`. Add the resource name to the kind's `candidates` in `init.lua` so `auto` finds it. A folder's `default.lua` serves any provider without its own file on that side (for example client-only fuel resources on the server).
+
 ## Not verified in-game yet
 
+Everything above was written against each resource's documentation or exports and checked with stubs only. In particular:
+
 - tgiann-inventory: item image field and `inventory_images` path.
-- codem-inventory v1: item image folder (`html/itemimages`).
-- qs-inventory: `inventory_stash` table and `stash` column used by the leftover purge.
+- codem-inventory v1: item image folder (`html/itemimages`), `GetInventory` and `SetItemMetadata`.
+- qs-inventory: `inventory_stash` table and `stash` column used by the leftover purge, `GetInventory`, `SetItemMetadata`.
+- qb-inventory: `SetItemData` for `setItemMetadata`. ps-inventory: metadata through `Player.Functions.SetInventory`.
+- codem-inventoryv2: `CanCarryItem`, `GetSlot` and `SetMetadata` through its ox_inventory-compatible exports.
+- Standalone `registerUsableItem` through ox_inventory's `usingItem` hook.
+- Dispatch payloads for every dispatch resource, cd_garage's `RemoveKeys` event, the qbx_medical revive event, and every phone resource.

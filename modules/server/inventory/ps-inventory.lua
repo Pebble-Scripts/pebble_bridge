@@ -52,4 +52,33 @@ function playerInventory.removeItem(src, name, count, slot)
     return ps:RemoveItem(src, name, count, slot) == true
 end
 
+
+---@param src number
+---@return SlotItem[]
+local function getPlayerItems(src)
+    local player = QBCore.Functions.GetPlayer(src)
+    local items = {}
+    local size = 0
+    if not player then return items end
+
+    for _, item in pairs(player.PlayerData.items or {}) do
+        size += 1
+        items[size] = { name = item.name, count = item.amount, slot = item.slot, metadata = item.info or {} }
+    end
+    return items
+end
+
+playerInventory.getPlayerItems = getPlayerItems
+
+---ps-inventory has no metadata export, so the slot is updated through the QBCore player.
+function playerInventory.setItemMetadata(src, slot, metadata)
+    local player = QBCore.Functions.GetPlayer(src)
+    local items = player and player.PlayerData.items
+    if not items or not items[slot] then return false end
+
+    items[slot].info = metadata
+    player.Functions.SetInventory(items)
+    return true
+end
+
 return withBuiltinStashes(playerInventory)

@@ -104,6 +104,28 @@ function inventory.removeStashWatcher(stashId)
     watchers[stashId] = nil
 end
 
+
+function inventory.canCarry(src, name, count)
+    return qs:CanCarryItem(src, name, count) == true
+end
+
+function inventory.getPlayerItems(src)
+    local items = {}
+    local size = 0
+    for slot, item in pairs(qs:GetInventory(src) or {}) do
+        size += 1
+        items[size] = { name = item.name, count = item.amount, slot = item.slot or slot, metadata = item.info or {} }
+    end
+    return items
+end
+
+function inventory.setItemMetadata(src, slot, metadata)
+    if not PebbleBridge.Inventory.getItemBySlot(src, slot) then return false end
+
+    qs:SetItemMetadata(src, slot, metadata)
+    return true
+end
+
 ---@param stashId string
 ---@return fun()
 local function createEmptyCheck(stashId)

@@ -50,12 +50,37 @@ function target.removeGlobalPed(names)
     ox:removeGlobalPed(names)
 end
 
+function target.addGlobalPlayer(options)
+    ox:addGlobalPlayer(convert(options))
+end
+
+function target.removeGlobalPlayer(names)
+    ox:removeGlobalPlayer(names)
+end
+
+function target.addGlobalVehicle(options)
+    ox:addGlobalVehicle(convert(options))
+end
+
+function target.removeGlobalVehicle(names)
+    ox:removeGlobalVehicle(names)
+end
+
 function target.addBox(id, box, options)
     target.removeBox(id)
     boxIds[id] = ox:addBoxZone({
         coords = vec3(box.coords.x, box.coords.y, (box.minZ + box.maxZ) / 2),
         size = vec3(box.width, box.length, box.maxZ - box.minZ),
         rotation = box.heading,
+        options = convert(options),
+    })
+end
+
+function target.addSphere(id, sphere, options)
+    target.removeBox(id)
+    boxIds[id] = ox:addSphereZone({
+        coords = sphere.coords,
+        radius = sphere.radius,
         options = convert(options),
     })
 end

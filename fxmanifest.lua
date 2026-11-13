@@ -4,8 +4,8 @@ lua54 "yes"
 
 name "pebble_bridge"
 author "Pebble Scripts"
-description "Shared framework, inventory and target bridge for Pebble Scripts resources"
-version "1.0.0"
+description "Shared framework, inventory, target and service bridge for Pebble Scripts resources"
+version "1.1.0"
 
 files {
     "init.lua",
@@ -15,6 +15,7 @@ files {
 
 escrow_ignore {
     "init.lua",
+    "types.lua",
     "config.lua",
     "modules/**/*.lua",
 }

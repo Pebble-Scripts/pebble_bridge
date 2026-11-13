@@ -125,6 +125,28 @@ local function createOxStyleInventory(options)
         stashHooks[stashId] = nil
     end
 
+
+    function inventory.canCarry(src, name, count, metadata)
+        return ox:CanCarryItem(src, name, count, metadata) == true
+    end
+
+    function inventory.getPlayerItems(src)
+        local items = {}
+        local size = 0
+        for _, slot in pairs(ox:GetInventoryItems(src) or {}) do
+            size += 1
+            items[size] = { name = slot.name, count = slot.count, slot = slot.slot, metadata = slot.metadata or {} }
+        end
+        return items
+    end
+
+    function inventory.setItemMetadata(src, slot, metadata)
+        if not ox:GetSlot(src, slot) then return false end
+
+        ox:SetMetadata(src, slot, metadata)
+        return true
+    end
+
     return inventory
 end
 

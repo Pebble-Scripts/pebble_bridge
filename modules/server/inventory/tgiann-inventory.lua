@@ -112,4 +112,32 @@ function inventory.removeStashWatcher(stashId)
     stashHooks[stashId] = nil
 end
 
+
+function inventory.canCarry(src, name, count)
+    return tgiann:CanCarryItem(src, name, count) == true
+end
+
+function inventory.getPlayerItems(src)
+    local items = {}
+    local size = 0
+    for _, slot in pairs(tgiann:GetPlayerItems(src) or {}) do
+        size += 1
+        items[size] = {
+            name = slot.name,
+            count = slot.amount or slot.count,
+            slot = slot.slot,
+            metadata = slot.info or slot.metadata or {},
+        }
+    end
+    return items
+end
+
+function inventory.setItemMetadata(src, slot, metadata)
+    local item = PebbleBridge.Inventory.getItemBySlot(src, slot)
+    if not item then return false end
+
+    tgiann:UpdateItemMetadata(src, item.name, slot, metadata)
+    return true
+end
+
 return inventory

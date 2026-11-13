@@ -1,107 +1,12 @@
 --[[
-    pebble_bridge: shared framework, inventory and target bridge for Pebble Scripts resources.
+    pebble_bridge: shared framework, inventory, target and service bridge for Pebble Scripts resources.
     Load it in a consumer after ox_lib:
 
         shared_scripts { "@ox_lib/init.lua", "@pebble_bridge/init.lua" }
 
     Modules run inside the consumer's own Lua runtime, so target options, inventory hooks and
-    net events belong to the consumer resource.
+    net events belong to the consumer resource. Interfaces are documented in types.lua.
 ]]
-
----@alias NotifyType "inform"|"success"|"error"
-
----@class FrameworkBridge
----@field getIdentifier fun(src: number): string?
----@field getName fun(src: number): string
----@field hasGroup fun(src: number, group: string): boolean
----@field notify fun(src: number, message: string, notifyType: NotifyType)
-
----@class LootItem
----@field name string
----@field count integer
----@field metadata? table
----@field rarity? string FIXED, COMMON, UNCOMMON, RARE, EPIC or LEGENDARY; only the loot window reads it.
-
----@class ItemInfo
----@field name string
----@field label string
----@field weight number Grams.
----@field image? string NUI-loadable url.
-
----@class TempStashOptions
----@field label string
----@field slots integer
----@field maxWeight number Grams.
----@field items LootItem[]
-
----@class InventoryBridge
----@field getItem fun(name: string): ItemInfo?
----@field getAllItems fun(): table<string, ItemInfo>
----@field count fun(src: number, name: string, metadata?: table): integer
----@field addItem fun(inventory: number|string, name: string, count: integer, metadata?: table): boolean
----@field removeItem fun(inventory: number|string, name: string, count: integer, slot?: integer): boolean
----@field createTempStash fun(options: TempStashOptions): string
----@field openStash fun(src: number, stashId: string)
----@field closeStash fun(src: number)
----@field getStashItems fun(stashId: string): LootItem[]
----@field deleteStash fun(stashId: string)
----@field onStashEmptied fun(stashId: string, callback: fun())
----@field removeStashWatcher fun(stashId: string)
----@field usesLootWindow? boolean True when stashes open in the consumer's own loot window.
-
----@class ClientFrameworkBridge
----@field onPlayerLoaded fun(callback: fun())
----@field onPlayerUnloaded fun(callback: fun())
----@field isPlayerLoaded fun(): boolean
----@field canInteract fun(): boolean
-
----@class TargetOption
----@field name string
----@field label string
----@field icon? string Font Awesome icon name without prefix, e.g. "box-open".
----@field distance number
----@field canInteract? fun(entity: integer): boolean
----@field onSelect fun(entity: integer)
-
----@class TargetBox
----@field coords vector3
----@field length number
----@field width number
----@field heading number
----@field minZ number
----@field maxZ number
-
----@class TargetBridge
----@field addLocalEntity fun(entity: integer, options: TargetOption[])
----@field removeLocalEntity fun(entity: integer, names: string[])
----@field addModels fun(models: integer[], options: TargetOption[])
----@field removeModels fun(models: integer[], names: string[])
----@field addGlobalPed fun(options: TargetOption[])
----@field removeGlobalPed fun(names: string[])
----@field addBox fun(id: string, box: TargetBox, options: TargetOption[])
----@field removeBox fun(id: string)
-
----@class PebbleBridgeSettings
----@field framework string
----@field inventory string
----@field target string
----@field lootWindow boolean
----@field debug boolean
----@field lootWindowSearchSeconds table<string, number>
----@field messages table<string, string>
-
----@class PebbleBridge
----@field name string Resource name of pebble_bridge.
----@field version string
----@field resource string Resource that loaded the bridge.
----@field context "server"|"client"
----@field settings PebbleBridgeSettings
----@field frameworkName string Resolved on first access.
----@field inventoryName string? Resolved on first access.
----@field targetName string Client only; resolved on first access.
----@field Framework FrameworkBridge|ClientFrameworkBridge Server or client bridge, loaded on first access.
----@field Inventory InventoryBridge Server only, loaded on first access.
----@field Target TargetBridge Client only, loaded on first access.
 
 local BRIDGE_NAME = debug.getinfo(1, "S").source:match("^@@([^/]+)/.+")
 local RESOURCE_NAME = GetCurrentResourceName()
@@ -115,23 +20,71 @@ assert(lib, ("^1%s needs @ox_lib/init.lua loaded before @%s/init.lua.^0"):format
 local IS_SERVER = IsDuplicityVersion()
 local CONTEXT = IS_SERVER and "server" or "client"
 
-local FRAMEWORKS = { "qbx_core", "qb-core", "es_extended" }
--- codem-inventoryv2 also answers to ox_inventory exports, so it must be detected first.
-local INVENTORIES = {
-    "codem-inventoryv2",
-    "ox_inventory",
-    "tgiann-inventory",
-    "qs-inventory",
-    "qb-inventory",
-    "ps-inventory",
-    "codem-inventory",
+---@class BridgeCategory
+---@field field string PebbleBridge field holding the loaded bridge.
+---@field setting string Settings key and convar suffix; lowercased, also the folder under modules/<side>/.
+---@field candidates string[] Resources checked in order when the setting is "auto".
+---@field fallback? string Module used when no candidate is started.
+---@field server boolean
+---@field client boolean
+
+-- Detection order matters where resources overlap, e.g. codem-inventoryv2 also answers to ox_inventory exports.
+---@type BridgeCategory[]
+local CATEGORIES = {
+    {
+        field = "Framework", setting = "framework", server = true, client = true, fallback = "standalone",
+        candidates = { "qbx_core", "qb-core", "es_extended" },
+    },
+    {
+        field = "Inventory", setting = "inventory", server = true, client = false,
+        candidates = {
+            "codem-inventoryv2", "ox_inventory", "tgiann-inventory", "qs-inventory",
+            "qb-inventory", "ps-inventory", "codem-inventory",
+        },
+    },
+    {
+        field = "Target", setting = "target", server = false, client = true, fallback = "textui",
+        candidates = { "ox_target", "qb-target", "sleepless_interact" },
+    },
+    {
+        field = "Dispatch", setting = "dispatch", server = true, client = false, fallback = "none",
+        candidates = {
+            "ps-dispatch", "cd_dispatch", "qs-dispatch", "rcore_dispatch", "core_dispatch",
+            "lb-tablet", "tk_dispatch", "origen_police", "codem-dispatch", "aty_dispatch",
+        },
+    },
+    {
+        field = "VehicleKeys", setting = "vehicleKeys", server = true, client = false, fallback = "none",
+        candidates = {
+            "qbx_vehiclekeys", "qb-vehiclekeys", "Renewed-Vehiclekeys", "wasabi_carlock",
+            "MrNewbVehicleKeys", "vehicles_keys", "cd_garage",
+        },
+    },
+    {
+        field = "Fuel", setting = "fuel", server = true, client = true, fallback = "native",
+        candidates = { "ox_fuel", "LegacyFuel", "cdn-fuel", "Renewed-Fuel", "lc_fuel", "rcore_fuel" },
+    },
+    {
+        field = "Medical", setting = "medical", server = true, client = true, fallback = "none",
+        candidates = {
+            "wasabi_ambulance", "wasabi_ambulance_v2", "osp_ambulance", "p-ambulancejob", "tk_ambulancejob",
+            "qbx_medical", "qb-ambulancejob", "esx_ambulancejob",
+        },
+    },
+    {
+        field = "Phone", setting = "phone", server = true, client = false, fallback = "none",
+        candidates = { "lb-phone", "qs-smartphone-pro", "gksphone", "yseries", "17mov_Phone" },
+    },
+    {
+        field = "Appearance", setting = "appearance", server = false, client = true, fallback = "none",
+        candidates = { "illenium-appearance", "fivem-appearance", "qb-clothing", "skinchanger" },
+    },
 }
-local TARGETS = { "ox_target", "qb-target" }
 
 ---@type table<string, any>
 local modules = {}
 
----@param path string Path inside pebble_bridge without extension, e.g. "modules/server/inventory/builtin".
+---@param path string Path inside pebble_bridge without extension.
 ---@return string? chunk
 local function readFile(path)
     return LoadResourceFile(BRIDGE_NAME, ("%s.lua"):format(path))
@@ -146,22 +99,32 @@ local function runChunk(path, chunk)
     return fn()
 end
 
+---@param key string
+---@param fallback any
+---@return string
+local function getSetting(key, fallback)
+    return GetConvar(("pebble_bridge:%s"):format(key), tostring(fallback))
+end
+
 ---@return PebbleBridgeSettings
 local function loadSettings()
     local chunk = readFile("config")
     assert(chunk, ("^1%s/config.lua is missing^0"):format(BRIDGE_NAME))
 
     local config = runChunk("config", chunk) --[[@as table]]
-
-    return {
-        framework = GetConvar("pebble_bridge:framework", config.framework),
-        inventory = GetConvar("pebble_bridge:inventory", config.inventory),
-        target = GetConvar("pebble_bridge:target", config.target),
-        lootWindow = GetConvar("pebble_bridge:lootWindow", tostring(config.lootWindow)) == "true",
-        debug = GetConvar("pebble_bridge:debug", tostring(config.debug)) == "true",
+    local settings = {
+        lootWindow = getSetting("lootWindow", config.lootWindow) == "true",
+        debug = getSetting("debug", config.debug) == "true",
         lootWindowSearchSeconds = config.lootWindowSearchSeconds,
         messages = config.messages,
     }
+
+    for i = 1, #CATEGORIES do
+        local key = CATEGORIES[i].setting
+        settings[key] = getSetting(key, config[key] or "auto")
+    end
+
+    return settings
 end
 
 ---@param version string
@@ -220,7 +183,7 @@ function PebbleBridge.hasModule(path)
 end
 
 ---Fails loudly unless the running pebble_bridge has the same major version and is at least minVersion.
----@param minVersion string e.g. "1.0.0"
+---@param minVersion string e.g. "1.1.0"
 function PebbleBridge.require(minVersion)
     local major, minor, patch = parseVersion(PebbleBridge.version)
     local needMajor, needMinor, needPatch = parseVersion(minVersion)
@@ -232,51 +195,63 @@ function PebbleBridge.require(minVersion)
         :format(RESOURCE_NAME, BRIDGE_NAME, needMajor, minVersion, PebbleBridge.version))
 end
 
+---@param category BridgeCategory
+---@return string?
+local function resolveName(category)
+    return resolveResource(PebbleBridge.settings[category.setting], category.candidates, category.fallback)
+end
+
+---Picks the provider's module for this side, or the side's shared "default" module for that category.
+---@param category BridgeCategory
+---@param name string
+---@return string
+local function findModulePath(category, name)
+    local folder = category.setting:lower()
+    local path = ("%s/%s/%s"):format(CONTEXT, folder, name:lower())
+    if PebbleBridge.hasModule(path) then return path end
+
+    local defaultPath = ("%s/%s/default"):format(CONTEXT, folder)
+    assert(PebbleBridge.hasModule(defaultPath), ("^1unsupported %s '%s'^0"):format(category.setting, name))
+    return defaultPath
+end
+
+---@param category BridgeCategory
+---@return any
+local function loadCategory(category)
+    local name = PebbleBridge[("%sName"):format(category.setting)]
+    assert(name, ("^1%s needs a supported %s; set pebble_bridge:%s^0"):format(RESOURCE_NAME, category.setting, category.setting))
+
+    local bridge = PebbleBridge.loadModule(findModulePath(category, name))
+
+    local derivePath = ("%s/derive/%s"):format(CONTEXT, category.setting:lower())
+    if PebbleBridge.hasModule(derivePath) then
+        bridge = PebbleBridge.loadModule(derivePath)(bridge)
+    end
+
+    return bridge
+end
+
 ---@type table<string, fun(): any>
 local resolvers = {}
 
-function resolvers.frameworkName()
-    return resolveResource(PebbleBridge.settings.framework, FRAMEWORKS, "standalone")
-end
-
-function resolvers.inventoryName()
-    return resolveResource(PebbleBridge.settings.inventory, INVENTORIES)
-end
-
-function resolvers.Framework()
-    local name = PebbleBridge.frameworkName
-    local path = ("%s/framework/%s"):format(CONTEXT, name)
-    assert(PebbleBridge.hasModule(path), ("^1unsupported framework '%s'^0"):format(name))
-    return PebbleBridge.loadModule(path)
-end
-
-if IS_SERVER then
-    function resolvers.Inventory()
-        local name = PebbleBridge.inventoryName
-        assert(name, ("^1%s needs a supported inventory; set pebble_bridge:inventory^0"):format(RESOURCE_NAME))
-
-        local path = ("server/inventory/%s"):format(name)
-        assert(PebbleBridge.hasModule(path), ("^1unsupported inventory '%s'^0"):format(name))
-
-        local inventory = PebbleBridge.loadModule(path) --[[@as InventoryBridge]]
-        if PebbleBridge.settings.lootWindow and not inventory.usesLootWindow then
-            inventory = PebbleBridge.loadModule("server/inventory/builtin")(inventory)
-        end
-
-        lib.print.info(("framework: %s, inventory: %s"):format(PebbleBridge.frameworkName, name))
-        return inventory
-    end
-else
-    function resolvers.targetName()
-        return resolveResource(PebbleBridge.settings.target, TARGETS, "textui")
+---@param category BridgeCategory
+local function addResolvers(category)
+    local function resolveCategoryName()
+        return resolveName(category)
     end
 
-    function resolvers.Target()
-        local name = PebbleBridge.targetName
-        local path = ("client/target/%s"):format(name)
-        assert(PebbleBridge.hasModule(path), ("^1unsupported target '%s'^0"):format(name))
-        return PebbleBridge.loadModule(path)
+    local function resolveCategory()
+        return loadCategory(category)
     end
+
+    resolvers[("%sName"):format(category.setting)] = resolveCategoryName
+    if category[CONTEXT] then
+        resolvers[category.field] = resolveCategory
+    end
+end
+
+for i = 1, #CATEGORIES do
+    addResolvers(CATEGORIES[i])
 end
 
 ---@param self PebbleBridge
@@ -293,11 +268,7 @@ end
 
 setmetatable(PebbleBridge, { __index = resolveField })
 
--- Client inventory helpers register net events the server bridge triggers, so they load up front.
+-- Net events the server side of the bridge triggers on clients must exist before they arrive.
 if not IS_SERVER then
-    local inventoryName = PebbleBridge.inventoryName
-    local path = inventoryName and ("client/inventory/%s"):format(inventoryName)
-    if path and PebbleBridge.hasModule(path) then
-        PebbleBridge.loadModule(path)
-    end
+    PebbleBridge.loadModule("client/handlers")
 end

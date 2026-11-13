@@ -46,4 +46,25 @@ function playerInventory.removeItem(src, name, count, slot)
     return codem:RemoveItem(src, name, count, slot) ~= false
 end
 
+
+function playerInventory.getPlayerItems(src)
+    local identifier = PebbleBridge.Framework.getIdentifier(src)
+    local items = {}
+    local size = 0
+    if not identifier then return items end
+
+    for slot, item in pairs(codem:GetInventory(identifier, src) or {}) do
+        size += 1
+        items[size] = { name = item.name, count = item.amount, slot = tonumber(item.slot or slot), metadata = item.info or {} }
+    end
+    return items
+end
+
+function playerInventory.setItemMetadata(src, slot, metadata)
+    if not PebbleBridge.Inventory.getItemBySlot(src, slot) then return false end
+
+    codem:SetItemMetadata(src, slot, metadata)
+    return true
+end
+
 return withBuiltinStashes(playerInventory)

@@ -10,8 +10,12 @@ local entityOptions = {}
 local modelOptions = {}
 ---@type TargetOption[]
 local pedOptions = {}
----@type table<string, { box: TargetBox, options: TargetOption[] }>
-local boxes = {}
+---@type TargetOption[]
+local playerOptions = {}
+---@type TargetOption[]
+local vehicleOptions = {}
+---@type table<string, { contains: fun(coords: vector3): boolean, options: TargetOption[] }>
+local zones = {}
 
 ---@class TextUiCandidate
 ---@field option TargetOption
@@ -99,15 +103,25 @@ local function findBest(playerCoords)
         if ped ~= cache.ped then
             local distance = #(GetEntityCoords(ped) - playerCoords)
             if distance <= POOL_RADIUS then
-                local options = modelOptions[GetEntityModel(ped)] or pedOptions
+                local options = IsPedAPlayer(ped) and playerOptions or modelOptions[GetEntityModel(ped)] or pedOptions
                 best = consider(options, ped, distance, best)
             end
         end
     end
 
-    for _, entry in pairs(boxes) do
-        if isInsideBox(entry.box, playerCoords) then
-            best = consider(entry.options, 0, 0.0, best)
+    if #vehicleOptions > 0 then
+        local vehicles = GetGamePool("CVehicle")
+        for i = 1, #vehicles do
+            local distance = #(GetEntityCoords(vehicles[i]) - playerCoords)
+            if distance <= POOL_RADIUS then
+                best = consider(vehicleOptions, vehicles[i], distance, best)
+            end
+        end
+    end
+
+    for _, zone in pairs(zones) do
+        if zone.contains(playerCoords) then
+            best = consider(zone.options, 0, 0.0, best)
         end
     end
 
@@ -188,12 +202,40 @@ function target.removeGlobalPed(names)
     pedOptions = withoutNames(pedOptions, names)
 end
 
+function target.addGlobalPlayer(options)
+    playerOptions = options
+end
+
+function target.removeGlobalPlayer(names)
+    playerOptions = withoutNames(playerOptions, names)
+end
+
+function target.addGlobalVehicle(options)
+    vehicleOptions = options
+end
+
+function target.removeGlobalVehicle(names)
+    vehicleOptions = withoutNames(vehicleOptions, names)
+end
+
 function target.addBox(id, box, options)
-    boxes[id] = { box = box, options = options }
+    local function contains(coords)
+        return isInsideBox(box, coords)
+    end
+
+    zones[id] = { contains = contains, options = options }
+end
+
+function target.addSphere(id, sphere, options)
+    local function contains(coords)
+        return #(coords - sphere.coords) <= sphere.radius
+    end
+
+    zones[id] = { contains = contains, options = options }
 end
 
 function target.removeBox(id)
-    boxes[id] = nil
+    zones[id] = nil
 end
 
 return target
