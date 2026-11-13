@@ -8,6 +8,14 @@
 ---    setr pebble_bridge:medical "auto"
 ---    setr pebble_bridge:phone "auto"
 ---    setr pebble_bridge:appearance "auto"
+---    setr pebble_bridge:notify "auto"
+---    setr pebble_bridge:progress "auto"
+---    setr pebble_bridge:textUI "auto"
+---    setr pebble_bridge:menu "auto"
+---    setr pebble_bridge:input "auto"
+---    setr pebble_bridge:progressStyle "bar"
+---    set pebble_bridge:log "auto"
+---    set pebble_bridge:logWebhook "https://discord.com/api/webhooks/..." -- set, not setr: keep it off clients
 ---    setr pebble_bridge:lootWindow "false"
 ---    setr pebble_bridge:debug "false"
 return {
@@ -44,6 +52,28 @@ return {
 
     ---Show temporary stashes in the consumer resource's own loot window instead of the inventory's stash UI.
     lootWindow = false,
+
+    ---"auto", "wasabi_notify", "okokNotify", "lation_ui", "brutal_notify", "mythic_notify", "ox_lib"
+    ---or "framework" (QBCore, Qbox or ESX notifications; ox_lib when standalone)
+    notify = "auto",
+
+    ---"auto", "lation_ui", "wasabi_uikit", "progressbar" (QBCore), "esx_progressbar" or "ox_lib"
+    progress = "auto",
+
+    ---ox_lib and wasabi_uikit progress style: "bar" or "circle"
+    progressStyle = "bar",
+
+    ---"auto", "lation_ui", "okokTextUI", "jg-textui", "cd_drawtextui", "esx_textui", "qb-core" or "ox_lib"
+    textUI = "auto",
+
+    ---"auto", "lation_ui", "wasabi_uikit", "qb-menu" or "ox_lib"
+    menu = "auto",
+
+    ---"auto", "lation_ui", "wasabi_uikit", "qb-input" or "ox_lib"
+    input = "auto",
+
+    ---"auto", "discord", "fmsdk" or "ox_lib". "auto" picks discord when pebble_bridge:logWebhook is set.
+    log = "auto",
 
     ---Draws target zones (qb-target debugPoly).
     debug = false,

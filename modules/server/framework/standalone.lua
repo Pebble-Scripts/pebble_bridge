@@ -35,9 +35,6 @@ function framework.hasGroup(src, group)
     return IsPlayerAceAllowed(src --[[@as string]], ("group.%s"):format(group))
 end
 
-function framework.notify(src, message, notifyType)
-    TriggerClientEvent("ox_lib:notify", src, { description = message, type = notifyType })
-end
 
 function framework.getMoney()
     warnUnsupported("money")

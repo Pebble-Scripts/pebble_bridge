@@ -1,4 +1,4 @@
----Target fallback for servers without ox_target or qb-target: shows "[E] label" for the nearest valid option.
+---Target fallback for servers without a target resource: shows "[E] label" for the nearest valid option.
 
 local SCAN_INTERVAL = 250
 local POOL_RADIUS = 3.0
@@ -133,9 +133,9 @@ local function updatePrompt()
     if label == shownLabel then return end
 
     if label then
-        lib.showTextUI(label)
+        PebbleBridge.TextUI.show(label)
     else
-        lib.hideTextUI()
+        PebbleBridge.TextUI.hide()
     end
     shownLabel = label
 end

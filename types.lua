@@ -1,7 +1,7 @@
 ---@meta
 ---LuaLS definitions for every pebble_bridge interface. Not loaded at runtime.
 
----@alias NotifyType "inform"|"success"|"error"
+---@alias NotifyType "inform"|"success"|"error"|"warning"
 ---@alias MoneyAccount "cash"|"bank"
 
 ---@class BridgeJob
@@ -29,7 +29,7 @@
 ---@field getSourceByIdentifier fun(identifier: string): number?
 ---@field getName fun(src: number): string
 ---@field hasGroup fun(src: number, group: string): boolean
----@field notify fun(src: number, message: string, notifyType: NotifyType)
+---@field notify fun(src: number, message: string, notifyType: NotifyType) Shortcut for Notify.notify.
 ---@field getMoney fun(src: number, account: MoneyAccount): number
 ---@field addMoney fun(src: number, account: MoneyAccount, amount: number, reason?: string): boolean
 ---@field removeMoney fun(src: number, account: MoneyAccount, amount: number, reason?: string): boolean
@@ -185,6 +185,102 @@
 ---@field get fun(ped: integer): table? Provider-specific appearance data.
 ---@field set fun(ped: integer, appearance: table)
 
+---@class NotifyOptions
+---@field message string
+---@field title? string
+---@field type? NotifyType Defaults to "inform".
+---@field duration? integer Milliseconds; defaults to 5000.
+
+---@class NotifyBridge Client.
+---@field notify fun(options: NotifyOptions)
+
+---@class ServerNotifyBridge Server; shown through the player's client bridge.
+---@field notify fun(src: number, options: NotifyOptions)
+
+---@class ProgressProp
+---@field model string|integer
+---@field bone? integer
+---@field pos? vector3
+---@field rot? vector3
+
+---@class ProgressOptions ox_lib progressBar options.
+---@field label string
+---@field duration integer Milliseconds.
+---@field description? string lation_ui only.
+---@field style? "bar"|"circle" ox_lib and wasabi_uikit; defaults to pebble_bridge:progressStyle.
+---@field useWhileDead? boolean
+---@field allowRagdoll? boolean
+---@field allowCuffed? boolean
+---@field canCancel? boolean
+---@field disable? { move?: boolean, car?: boolean, combat?: boolean, mouse?: boolean, sprint?: boolean }
+---@field anim? { dict?: string, clip?: string, flag?: integer, scenario?: string }
+---@field prop? ProgressProp|ProgressProp[]
+
+---@class ProgressBridge Client.
+---@field start fun(options: ProgressOptions): boolean True when it finished, false when cancelled or busy. Blocks.
+---@field isActive fun(): boolean
+
+---@alias TextUIPosition "left"|"right"|"top"|"bottom"
+
+---@class TextUIOptions
+---@field position? TextUIPosition Defaults to "right"; providers that can't place it ignore it.
+---@field icon? string Font Awesome icon name, where supported.
+
+---@class TextUIBridge Client.
+---@field show fun(text: string, options?: TextUIOptions)
+---@field hide fun()
+---@field isOpen fun(): boolean, string?
+
+---@class MenuOption
+---@field title string
+---@field description? string
+---@field icon? string Font Awesome icon name without prefix.
+---@field disabled? boolean
+---@field arrow? boolean
+---@field args? any Passed to onSelect.
+---@field onSelect? fun(args: any)
+
+---@class MenuData ox_lib context menu data.
+---@field id string
+---@field title string
+---@field options MenuOption[]
+---@field onExit? fun()
+
+---@class MenuBridge Client.
+---@field open fun(menu: MenuData)
+---@field close fun()
+
+---@class InputRow ox_lib inputDialog row.
+---@field type "input"|"number"|"checkbox"|"select"|"textarea"|string
+---@field label string
+---@field description? string
+---@field placeholder? string
+---@field default? any
+---@field checked? boolean Checkbox rows.
+---@field required? boolean
+---@field min? number
+---@field max? number
+---@field options? { value: any, label: string }[] Select rows.
+
+---@class ConfirmData
+---@field header string
+---@field content string
+
+---@class InputBridge Client.
+---@field dialog fun(heading: string, rows: InputRow[]): any[]? One value per row, nil when cancelled. Blocks.
+---@field confirm fun(data: ConfirmData): boolean Blocks.
+
+---@class LogEntry
+---@field event string Short name, e.g. "item_given".
+---@field message string
+---@field src? number Player the entry is about.
+---@field level? "info"|"warn"|"error"
+---@field fields? table<string, any>
+---@field webhook? string Discord only; overrides pebble_bridge:logWebhook.
+
+---@class LogBridge Server.
+---@field send fun(entry: LogEntry)
+
 ---@class PebbleBridgeSettings
 ---@field framework string
 ---@field inventory string
@@ -195,6 +291,14 @@
 ---@field medical string
 ---@field phone string
 ---@field appearance string
+---@field notify string
+---@field progress string
+---@field textUI string
+---@field menu string
+---@field input string
+---@field log string
+---@field progressStyle "bar"|"circle"
+---@field logWebhook string Server only.
 ---@field lootWindow boolean
 ---@field debug boolean
 ---@field lootWindowSearchSeconds table<string, number>
@@ -215,6 +319,12 @@
 ---@field medicalName string
 ---@field phoneName string
 ---@field appearanceName string
+---@field notifyName string
+---@field progressName string
+---@field textUIName string
+---@field menuName string
+---@field inputName string
+---@field logName string
 ---@field Framework FrameworkBridge|ClientFrameworkBridge
 ---@field Inventory InventoryBridge Server.
 ---@field Target TargetBridge Client.
@@ -224,4 +334,10 @@
 ---@field Medical MedicalBridge
 ---@field Phone PhoneBridge Server.
 ---@field Appearance AppearanceBridge Client.
+---@field Notify NotifyBridge|ServerNotifyBridge
+---@field Progress ProgressBridge Client.
+---@field TextUI TextUIBridge Client.
+---@field Menu MenuBridge Client.
+---@field Input InputBridge Client.
+---@field Log LogBridge Server.
 PebbleBridge = {}

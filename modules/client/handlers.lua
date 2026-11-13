@@ -37,6 +37,11 @@ local function onDispatchBlip(coords, blipData, minutes)
     SetTimeout(math.floor(minutes * 60000), removeBlip)
 end
 
+---@param options NotifyOptions
+local function onNotify(options)
+    PebbleBridge.Notify.notify(options)
+end
+
 ---Fallback revive for servers without a medical resource.
 local function onRevive()
     local coords = GetEntityCoords(cache.ped)
@@ -48,6 +53,7 @@ end
 RegisterNetEvent(scopeEvent("client:setFuel"), onSetFuel)
 RegisterNetEvent(scopeEvent("client:dispatchBlip"), onDispatchBlip)
 RegisterNetEvent(scopeEvent("client:revive"), onRevive)
+RegisterNetEvent(scopeEvent("client:notify"), onNotify)
 
 local inventoryName = PebbleBridge.inventoryName
 local inventoryHelper = inventoryName and ("client/inventory/%s"):format(inventoryName)

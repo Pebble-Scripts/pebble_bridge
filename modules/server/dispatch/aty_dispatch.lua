@@ -18,4 +18,5 @@ function dispatch.sendAlert(input)
         alert.jobs
     )
 end
+
 return dispatch

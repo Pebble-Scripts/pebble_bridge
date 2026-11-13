@@ -11,8 +11,9 @@ function dispatch.sendAlert(input)
     local event = ("%s:client:dispatchBlip"):format(PebbleBridge.resource)
 
     for i = 1, #players do
-        framework.notify(players[i], ("%s: %s"):format(alert.code, alert.message), "inform")
+        PebbleBridge.Notify.notify(players[i], { title = ("%s %s"):format(alert.code, alert.title), message = alert.message })
         TriggerClientEvent(event, players[i], alert.coords, alert.blip, alert.duration)
     end
 end
+
 return dispatch

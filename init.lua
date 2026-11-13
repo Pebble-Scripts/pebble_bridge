@@ -25,8 +25,15 @@ local CONTEXT = IS_SERVER and "server" or "client"
 ---@field setting string Settings key and convar suffix; lowercased, also the folder under modules/<side>/.
 ---@field candidates string[] Resources checked in order when the setting is "auto".
 ---@field fallback? string Module used when no candidate is started.
+---@field detect? fun(): string? Checked before the candidates when the setting is "auto".
 ---@field server boolean
 ---@field client boolean
+
+---A Discord webhook in the convars means the owner wants Discord logs.
+---@return string?
+local function detectLogProvider()
+    return PebbleBridge.settings.logWebhook ~= "" and "discord" or nil
+end
 
 -- Detection order matters where resources overlap, e.g. codem-inventoryv2 also answers to ox_inventory exports.
 ---@type BridgeCategory[]
@@ -79,6 +86,31 @@ local CATEGORIES = {
         field = "Appearance", setting = "appearance", server = false, client = true, fallback = "none",
         candidates = { "illenium-appearance", "fivem-appearance", "qb-clothing", "skinchanger" },
     },
+    {
+        field = "Notify", setting = "notify", server = true, client = true, fallback = "framework",
+        candidates = { "wasabi_notify", "okokNotify", "lation_ui", "brutal_notify", "mythic_notify" },
+    },
+    {
+        field = "Progress", setting = "progress", server = false, client = true, fallback = "ox_lib",
+        candidates = { "lation_ui", "wasabi_uikit", "progressbar", "esx_progressbar" },
+    },
+    {
+        field = "TextUI", setting = "textUI", server = false, client = true, fallback = "ox_lib",
+        candidates = { "lation_ui", "okokTextUI", "jg-textui", "cd_drawtextui", "esx_textui", "qb-core" },
+    },
+    {
+        field = "Menu", setting = "menu", server = false, client = true, fallback = "ox_lib",
+        candidates = { "lation_ui", "wasabi_uikit", "qb-menu" },
+    },
+    {
+        field = "Input", setting = "input", server = false, client = true, fallback = "ox_lib",
+        candidates = { "lation_ui", "wasabi_uikit", "qb-input" },
+    },
+    {
+        field = "Log", setting = "log", server = true, client = false, fallback = "ox_lib",
+        candidates = { "fmsdk" },
+        detect = detectLogProvider,
+    },
 }
 
 ---@type table<string, any>
@@ -115,6 +147,8 @@ local function loadSettings()
     local settings = {
         lootWindow = getSetting("lootWindow", config.lootWindow) == "true",
         debug = getSetting("debug", config.debug) == "true",
+        progressStyle = getSetting("progressStyle", config.progressStyle or "bar"),
+        logWebhook = getSetting("logWebhook", ""),
         lootWindowSearchSeconds = config.lootWindowSearchSeconds,
         messages = config.messages,
     }
@@ -198,6 +232,10 @@ end
 ---@param category BridgeCategory
 ---@return string?
 local function resolveName(category)
+    local configured = PebbleBridge.settings[category.setting]
+    local detected = configured == "auto" and category.detect and category.detect()
+    if detected then return detected end
+
     return resolveResource(PebbleBridge.settings[category.setting], category.candidates, category.fallback)
 end
 

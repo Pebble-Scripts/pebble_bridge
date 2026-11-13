@@ -42,6 +42,11 @@ local function deriveFramework(framework)
         return found
     end
 
+    ---Kept on Framework for 1.0 callers; the Notify bridge decides how it looks.
+    function framework.notify(src, message, notifyType)
+        PebbleBridge.Notify.notify(src, { message = message, type = notifyType })
+    end
+
     function framework.hasJob(src, jobs, minGrade)
         return matches(framework.getJob(src), toSet(jobs), minGrade)
     end

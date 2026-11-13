@@ -50,9 +50,6 @@ function framework.hasGroup(src, group)
     return qbx:HasPermission(src, group)
 end
 
-function framework.notify(src, message, notifyType)
-    qbx:Notify(src, message, notifyType)
-end
 
 function framework.getMoney(src, account)
     return qbx:GetMoney(src, account) or 0

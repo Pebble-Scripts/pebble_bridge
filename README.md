@@ -1,6 +1,6 @@
 # pebble_bridge
 
-One bridge to frameworks, inventories, targets and common services (dispatch, vehicle keys, fuel, medical, phone, appearance), shared by every Pebble Scripts resource. Configure it once per server; each Pebble resource picks it up.
+One bridge to frameworks, inventories, targets, UI (notifications, progress bars, TextUI, menus, input dialogs), logging and common services (dispatch, vehicle keys, fuel, medical, phone, appearance), shared by every Pebble Scripts resource. Configure it once per server; each Pebble resource picks it up.
 
 pebble_bridge is open source code, not escrowed, so you can adjust an inventory's image path or export name yourself.
 
@@ -33,6 +33,14 @@ setr pebble_bridge:fuel "auto"
 setr pebble_bridge:medical "auto"
 setr pebble_bridge:phone "auto"
 setr pebble_bridge:appearance "auto"
+setr pebble_bridge:notify "auto"
+setr pebble_bridge:progress "auto"
+setr pebble_bridge:progressStyle "bar"  # ox_lib / wasabi_uikit: bar or circle
+setr pebble_bridge:textUI "auto"
+setr pebble_bridge:menu "auto"
+setr pebble_bridge:input "auto"
+set pebble_bridge:log "auto"
+set pebble_bridge:logWebhook ""        # Discord webhook; `set`, not `setr`, so clients never see it
 setr pebble_bridge:lootWindow "false" # true: show loot in the resource's own window with any inventory
 setr pebble_bridge:debug "false"      # true: draw qb-target zones
 ```
@@ -54,12 +62,18 @@ Listed in detection order. The last entry in italics is used when none of the ot
 | Medical | wasabi_ambulance (v1 and v2), osp_ambulance, p-ambulancejob, tk_ambulancejob, qbx_medical, qb-ambulancejob, esx_ambulancejob, *none* (state bags, framework metadata, native revive) |
 | Phone | lb-phone, qs-smartphone-pro, gksphone, yseries, 17mov_Phone, *none* (framework notification) |
 | Appearance | illenium-appearance, fivem-appearance, qb-clothing (set only), skinchanger / esx_skin, *none* |
+| Notifications | wasabi_notify, okokNotify, lation_ui, brutal_notify, mythic_notify, *framework* (Qbox, QBCore or ESX notifications; ox_lib when standalone). `ox_lib` can also be set. |
+| Progress bar | lation_ui, wasabi_uikit, progressbar (QBCore), esx_progressbar, *ox_lib* |
+| TextUI | lation_ui, okokTextUI, jg-textui, cd_drawtextui, esx_textui, qb-core (DrawText), *ox_lib* |
+| Menu | lation_ui, wasabi_uikit, qb-menu, *ox_lib* |
+| Input dialog | lation_ui, wasabi_uikit, qb-input, *ox_lib* |
+| Logging | discord (picked automatically when `pebble_bridge:logWebhook` is set), fmsdk (Fivemanage), *ox_lib* (`lib.logger`: Datadog, Fivemanage or Loki through ox_lib's convars) |
 
 ps-inventory and codem-inventory v1 have no server API to fill a stash, so their stashes always open in the resource's own loot window.
 
 qb-inventory and qs-inventory stashes are named `<resource>_stash_<time>_<n>` and deleted from the database when the resource restarts.
 
-Notifications, progress bars, TextUI, context menus, input dialogs and logging are not bridged: every Pebble resource already uses ox_lib for them (`lib.notify`, `lib.progressBar`, `lib.logger`, ...).
+UI calls take ox_lib's option shapes (`lib.notify`, `lib.progressBar`, `lib.registerContext`, `lib.inputDialog`, `lib.alertDialog`), because lation_ui and wasabi_uikit use the same shapes; the qb and esx modules convert them. Options a provider can't show (props on esx_progressbar, icons on most TextUIs) are dropped.
 
 ## Using it in a resource
 
@@ -79,20 +93,20 @@ shared_scripts {
 
 ```lua
 -- server
-PebbleBridge.require("1.1.0")
+PebbleBridge.require("1.2.0")
 
 local bridge = PebbleBridge
 
 local function giveReward(src)
     if not bridge.Inventory.addItem(src, "water", 1) then
-        bridge.Framework.notify(src, "You can't carry that", "error")
+        bridge.Notify.notify(src, { message = "You can't carry that", type = "error" })
     end
 end
 ```
 
 ```lua
 -- client
-PebbleBridge.require("1.1.0")
+PebbleBridge.require("1.2.0")
 
 local function onSelect(entity)
     print("selected", entity)
@@ -107,7 +121,7 @@ Fields load on first access, so a resource that never touches `Target` never sta
 
 | Field | Side | Functions |
 |---|---|---|
-| `PebbleBridge.version` | both | `"1.1.0"` |
+| `PebbleBridge.version` | both | `"1.2.0"` |
 | `PebbleBridge.require(minVersion)` | both | Errors unless the major version matches and the version is at least `minVersion`. |
 | `Framework` | server | `getIdentifier`, `getSourceByIdentifier`, `getName`, `hasGroup`, `notify`, `getMoney` / `addMoney` / `removeMoney` (`cash`, `bank`), `getJob`, `getGang`, `hasJob`, `hasJobOnDuty`, `hasGang`, `getPlayersWithJob`, `getPlayersOnDuty`, `getMetadata` / `setMetadata`, `registerUsableItem`, `onPlayerLoaded` / `onPlayerUnloaded` |
 | `Framework` | client | `onPlayerLoaded`, `onPlayerUnloaded`, `onJobChanged`, `isPlayerLoaded`, `canInteract`, `getIdentifier`, `getJob`, `getGang`, `hasJob`, `hasJobOnDuty` |
@@ -121,7 +135,14 @@ Fields load on first access, so a resource that never touches `Target` never sta
 | `Medical` | server | `revive(src)` |
 | `Phone` | server | `sendMessage(src, { from, message })`, `sendNotification(src, { title, message })` |
 | `Appearance` | client | `get(ped)`, `set(ped, appearance)` with the provider's own appearance format |
-| `frameworkName`, `inventoryName`, `targetName`, `dispatchName`, `vehicleKeysName`, `fuelName`, `medicalName`, `phoneName`, `appearanceName` | both | Resolved resource names. |
+| `Notify` | client | `notify({ message, title?, type?, duration? })` with `type` `inform`, `success`, `error` or `warning` |
+| `Notify` | server | `notify(src, options)`. `Framework.notify(src, message, type)` is a shortcut for it. |
+| `Progress` | client | `start(options)` (ox_lib progressBar options, plus `style`; blocks, returns true when finished), `isActive()` |
+| `TextUI` | client | `show(text, { position?, icon? })`, `hide()`, `isOpen()` |
+| `Menu` | client | `open({ id, title, options = { { title, description?, icon?, disabled?, args?, onSelect? } }, onExit? })`, `close()` |
+| `Input` | client | `dialog(heading, rows)` (ox_lib inputDialog rows; returns one value per row or nil), `confirm({ header, content })` |
+| `Log` | server | `send({ event, message, src?, level?, fields?, webhook? })` |
+| `frameworkName`, `inventoryName`, `targetName`, `dispatchName`, `vehicleKeysName`, `fuelName`, `medicalName`, `phoneName`, `appearanceName`, `notifyName`, `progressName`, `textUIName`, `menuName`, `inputName`, `logName` | both | Resolved resource names. |
 | `PebbleBridge.settings` | both | Resolved convars and config. |
 
 Without a framework, money, jobs, gangs and metadata return empty values and log a warning once. `registerUsableItem` on standalone needs ox_inventory (it uses the `usingItem` hook). `getGang` is always `nil` on ESX.
@@ -167,4 +188,8 @@ Everything above was written against each resource's documentation or exports an
 - qb-inventory: `SetItemData` for `setItemMetadata`. ps-inventory: metadata through `Player.Functions.SetInventory`.
 - codem-inventoryv2: `CanCarryItem`, `GetSlot` and `SetMetadata` through its ox_inventory-compatible exports.
 - Standalone `registerUsableItem` through ox_inventory's `usingItem` hook.
+- The esx_progressbar, esx_textui and jg-textui modules were checked against their source, and okokNotify, okokTextUI, mythic_notify, qb-menu, qb-input and progressbar against existing scripts that call them. The rest of the UI modules follow other bridges' usage.
+- lation_ui: `hideMenu` and the `alert` return value. wasabi_uikit: `CloseContextMenu`. wasabi_notify, brutal_notify and lation_ui notification types.
+- The progressbar resource's `animation.task` for scenarios, and qb-menu's `isAction` callbacks.
+- fmsdk's `LogMessage` signature.
 - Dispatch payloads for every dispatch resource, cd_garage's `RemoveKeys` event, the qbx_medical revive event, and every phone resource.

@@ -19,4 +19,5 @@ function dispatch.sendAlert(input)
         })
     end
 end
+
 return dispatch

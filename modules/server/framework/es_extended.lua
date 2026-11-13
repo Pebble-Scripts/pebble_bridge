@@ -25,9 +25,6 @@ function framework.hasGroup(src, group)
     return xPlayer ~= nil and xPlayer.getGroup() == group
 end
 
-function framework.notify(src, message, notifyType)
-    TriggerClientEvent("esx:showNotification", src, message, notifyType == "inform" and "info" or notifyType)
-end
 
 function framework.getMoney(src, account)
     local xPlayer = ESX.GetPlayerFromId(src)
