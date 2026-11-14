@@ -121,7 +121,7 @@ Fields load on first access, so a resource that never touches `Target` never sta
 
 | Field | Side | Functions |
 |---|---|---|
-| `PebbleBridge.version` | both | `"1.2.0"` |
+| `PebbleBridge.version` | both | `"1.2.1"` |
 | `PebbleBridge.require(minVersion)` | both | Errors unless the major version matches and the version is at least `minVersion`. |
 | `Framework` | server | `getIdentifier`, `getSourceByIdentifier`, `getName`, `hasGroup`, `notify`, `getMoney` / `addMoney` / `removeMoney` (`cash`, `bank`), `getJob`, `getGang`, `hasJob`, `hasJobOnDuty`, `hasGang`, `getPlayersWithJob`, `getPlayersOnDuty`, `getMetadata` / `setMetadata`, `registerUsableItem`, `onPlayerLoaded` / `onPlayerUnloaded` |
 | `Framework` | client | `onPlayerLoaded`, `onPlayerUnloaded`, `onJobChanged`, `isPlayerLoaded`, `canInteract`, `getIdentifier`, `getJob`, `getGang`, `hasJob`, `hasJobOnDuty` |
@@ -177,19 +177,3 @@ Resources call `PebbleBridge.require("<major>.<minor>.<patch>")` with the oldest
 ## Adding a provider
 
 Each kind has a folder under `modules/server/` and/or `modules/client/`, named after the setting in lower case (`modules/server/vehiclekeys/`). A provider is a file named after its resource in lower case that returns a table implementing the interface in `types.lua`. Add the resource name to the kind's `candidates` in `init.lua` so `auto` finds it. A folder's `default.lua` serves any provider without its own file on that side (for example client-only fuel resources on the server).
-
-## Not verified in-game yet
-
-Everything above was written against each resource's documentation or exports and checked with stubs only. In particular:
-
-- tgiann-inventory: item image field and `inventory_images` path.
-- codem-inventory v1: item image folder (`html/itemimages`), `GetInventory` and `SetItemMetadata`.
-- qs-inventory: `inventory_stash` table and `stash` column used by the leftover purge, `GetInventory`, `SetItemMetadata`.
-- qb-inventory: `SetItemData` for `setItemMetadata`. ps-inventory: metadata through `Player.Functions.SetInventory`.
-- codem-inventoryv2: `CanCarryItem`, `GetSlot` and `SetMetadata` through its ox_inventory-compatible exports.
-- Standalone `registerUsableItem` through ox_inventory's `usingItem` hook.
-- The esx_progressbar, esx_textui and jg-textui modules were checked against their source, and okokNotify, okokTextUI, mythic_notify, qb-menu, qb-input and progressbar against existing scripts that call them. The rest of the UI modules follow other bridges' usage.
-- lation_ui: `hideMenu` and the `alert` return value. wasabi_uikit: `CloseContextMenu`. wasabi_notify, brutal_notify and lation_ui notification types.
-- The progressbar resource's `animation.task` for scenarios, and qb-menu's `isAction` callbacks.
-- fmsdk's `LogMessage` signature.
-- Dispatch payloads for every dispatch resource, cd_garage's `RemoveKeys` event, the qbx_medical revive event, and every phone resource.

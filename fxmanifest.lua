@@ -5,7 +5,7 @@ lua54 "yes"
 name "pebble_bridge"
 author "Pebble Scripts"
 description "Shared framework, inventory, target and service bridge for Pebble Scripts resources"
-version "1.2.0"
+version "1.2.1"
 
 files {
     "init.lua",
