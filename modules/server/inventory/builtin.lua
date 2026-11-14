@@ -128,13 +128,14 @@ local function withBuiltinStashes(playerInventory)
     ---@param index integer
     ---@return boolean taken
     local function takeAt(src, stashId, stash, index)
-        local item = stash.items[index]
+        local item = table.remove(stash.items, index)
+        if not item then return false end
+
         if not playerInventory.addItem(src, item.name, item.count, item.metadata) then
+            table.insert(stash.items, math.min(index, #stash.items + 1), item)
             PebbleBridge.Framework.notify(src, settings.messages.cannotCarry, "error")
             return false
         end
-
-        table.remove(stash.items, index)
         return true
     end
 
