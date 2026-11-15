@@ -133,10 +133,18 @@ local function withBuiltinStashes(playerInventory)
 
         if not playerInventory.addItem(src, item.name, item.count, item.metadata) then
             table.insert(stash.items, math.min(index, #stash.items + 1), item)
-            PebbleBridge.Framework.notify(src, settings.messages.cannotCarry, "error")
             return false
         end
         return true
+    end
+
+    ---Tells the player which items didn't fit so the window can flag them straight away.
+    ---@param src number
+    ---@param stashId string
+    ---@param itemIds integer[]
+    local function rejectTake(src, stashId, itemIds)
+        PebbleBridge.Framework.notify(src, settings.messages.cannotCarry, "error")
+        TriggerClientEvent(scopeEvent("client:lootTakeFailed"), src, stashId, itemIds, settings.messages.cannotCarry)
     end
 
     ---@param stashId string
@@ -157,8 +165,11 @@ local function withBuiltinStashes(playerInventory)
 
         for i = 1, #stash.items do
             if stash.items[i].id == itemId then
-                if isFound(stash, src, itemId) and takeAt(src, stashId, stash, i) then
+                if not isFound(stash, src, itemId) then return end
+                if takeAt(src, stashId, stash, i) then
                     afterTake(stashId, stash)
+                else
+                    rejectTake(src, stashId, { itemId })
                 end
                 return
             end
@@ -173,15 +184,21 @@ local function withBuiltinStashes(playerInventory)
 
         local index = 1
         local tookAny = false
+        local rejected = {}
         while index <= #stash.items do
-            if isFound(stash, src, stash.items[index].id) and takeAt(src, stashId, stash, index) then
+            local itemId = stash.items[index].id
+            if not isFound(stash, src, itemId) then
+                index += 1
+            elseif takeAt(src, stashId, stash, index) then
                 tookAny = true
             else
+                rejected[#rejected + 1] = itemId
                 index += 1
             end
         end
 
         if tookAny then afterTake(stashId, stash) end
+        if #rejected > 0 then rejectTake(src, stashId, rejected) end
     end
 
     ---@param stashId string
